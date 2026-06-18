@@ -15,7 +15,7 @@ export const BOARD_MEMBERS = [
   { id: '1003', initials: 'AA', name: 'Anand Ariunaa', color: '#ff5630' },
 ];
 
-// Системийн бүх гишүүд - ID-ээр хайж урих боломжтой
+// Системийн бүх гишүүд - ID-ээр хайж урих боломжтойгоор байгаа шүү
 export const ALL_SYSTEM_MEMBERS = [
   { id: '1001', initials: 'KK', name: 'Kuzo Kuzo', color: '#6554c0' },
   { id: '1002', initials: 'BT', name: 'Bat Tulga', color: '#00a3bf' },

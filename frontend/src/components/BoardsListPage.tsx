@@ -9,13 +9,26 @@ import {
   ChevronRight,
   ArrowLeft,
   Pencil,
-  Search,
-  Sparkles,
   Clock,
   Link,
   Image,
   Shield,
   UserPlus,
+  Filter,
+  Search,
+  Users,
+  BarChart3,
+  ClipboardList,
+  CheckCircle2,
+  Archive,
+  AlertTriangle,
+  Activity,
+  Tag,
+  Paperclip,
+  CalendarDays,
+  UserCheck,
+  ListChecks,
+  TimerOff,
 } from 'lucide-react';
 import type { BoardMeta, Workspace, UserProfile } from '../types/board';
 import { ALL_SYSTEM_MEMBERS } from '../data/boardData';
@@ -57,6 +70,34 @@ const BOARD_ICONS = [
 
 const WORKSPACE_ICONS = ['💼', '🏠', '📚', '🎯', '�', '🎨', '⚡', '📋', '🗂️', '🌟', '🏢', '📊', '📈', '💻', '🖥️', '📝', '📅', '👥', '🤝', '📌', '🏗️', '⏰'];
 
+const parseDate = (value?: string) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const isOverdueDate = (value?: string) => {
+  const date = parseDate(value);
+  if (!date) return false;
+  const endOfDueDay = new Date(date);
+  endOfDueDay.setHours(23, 59, 59, 999);
+  return endOfDueDay.getTime() < Date.now();
+};
+
+const isDueSoonDate = (value?: string) => {
+  const date = parseDate(value);
+  if (!date || isOverdueDate(value)) return false;
+  const weekAhead = new Date();
+  weekAhead.setDate(weekAhead.getDate() + 7);
+  weekAhead.setHours(23, 59, 59, 999);
+  return date.getTime() <= weekAhead.getTime();
+};
+
+const formatPercent = (value: number, total: number) => {
+  if (total <= 0) return '0%';
+  return `${Math.round((value / total) * 100)}%`;
+};
+
 interface Props {
   workspaces: Workspace[];
   boardAccessMap: Record<string, { adminIds: string[]; memberIds: string[] }>;
@@ -67,6 +108,7 @@ interface Props {
   onCreateWorkspace: (title: string, icon: string) => void;
   onDeleteWorkspace: (workspaceId: string) => void;
   onRenameWorkspace: (workspaceId: string, newTitle: string, newIcon?: string) => void;
+  onToggleWorkspaceStar: (workspaceId: string) => void;
   onUpdateBoardAccess: (boardId: string, access: { adminIds: string[]; memberIds: string[] }) => void;
   currentUser: UserProfile;
   onUpdateProfile: (updated: UserProfile) => void;
@@ -83,10 +125,10 @@ export default function BoardsListPage({
   onCreateWorkspace,
   onDeleteWorkspace,
   onRenameWorkspace,
+  onToggleWorkspaceStar,
   onUpdateBoardAccess,
   currentUser,
   onUpdateProfile,
-  onOpenGantt,
 }: Props) {
   const [openWorkspaceId, setOpenWorkspaceId] = useState<string | null>(null);
   const [showCreateBoard, setShowCreateBoard] = useState(false);
@@ -100,7 +142,6 @@ export default function BoardsListPage({
   const [editWsIcon, setEditWsIcon] = useState('');
   const [editWsIconMode, setEditWsIconMode] = useState<'preset' | 'url'>('preset');
   const [editWsIconUrl, setEditWsIconUrl] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedBoardIcon, setSelectedBoardIcon] = useState<string>('');
   const [boardIconUrl, setBoardIconUrl] = useState('');
   const [iconMode, setIconMode] = useState<'preset' | 'url'>('preset');
@@ -111,6 +152,11 @@ export default function BoardsListPage({
   const [actingAdminId, setActingAdminId] = useState('');
   const [newMemberId, setNewMemberId] = useState('');
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showHomeMembers, setShowHomeMembers] = useState(false);
+  const [showHomeFilter, setShowHomeFilter] = useState(false);
+  const [showStarredOnly, setShowStarredOnly] = useState(false);
+  const [homeFilterQuery, setHomeFilterQuery] = useState('');
+  const [showStatsDashboard, setShowStatsDashboard] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const renameRef = useRef<HTMLInputElement>(null);
 
@@ -131,7 +177,93 @@ export default function BoardsListPage({
 
   const allBoards = workspaces.flatMap((w) => w.boards);
   const starredBoards = allBoards.filter((b) => b.starred);
+  const starredWorkspaces = workspaces.filter((w) => w.starred);
   const totalBoards = allBoards.length;
+  const allCards = allBoards.flatMap((board) =>
+    board.columns.flatMap((column) => column.cards.map((card) => ({ board, column, card })))
+  );
+  const visibleCards = allCards.filter(({ card }) => !card.archived);
+  const activeCards = visibleCards.filter(({ card }) => !card.completed);
+  const completedCards = visibleCards.filter(({ card }) => card.completed);
+  const archivedCards = allCards.filter(({ card }) => card.archived);
+  const overdueCards = activeCards.filter(({ card }) => isOverdueDate(card.dueDate));
+  const dueSoonCards = activeCards.filter(({ card }) => isDueSoonDate(card.dueDate));
+  const inactiveCards = activeCards.filter(({ card }) => (card.activities || []).length === 0 && !card.dueDate);
+  const checklistItems = allCards.flatMap(({ card }) =>
+    (card.checklists || []).flatMap((checklist) =>
+      checklist.items.map((item) => ({ item, checklist, card }))
+    )
+  );
+  const doneChecklistItems = checklistItems.filter(({ item }) => item.done);
+  const overdueChecklistItems = checklistItems.filter(({ item }) => !item.done && isOverdueDate(item.dueDate));
+  const labelAssignments = allCards.reduce(
+    (sum, { card }) => sum + (card.labels?.length || 0) + (card.label ? 1 : 0),
+    0
+  );
+  const attachmentCount = allCards.reduce(
+    (sum, { card }) => sum + (card.attachmentFiles?.length ?? card.attachments ?? 0),
+    0
+  );
+  const memberAssignments = allCards.reduce((sum, { card }) => sum + (card.members?.length || 0), 0);
+  const activityEntries = allCards.flatMap(({ card }) => card.activities || []);
+  const recentActivityCount = activityEntries.filter((entry) => {
+    const date = parseDate(entry.createdAt);
+    return date ? Date.now() - date.getTime() <= 24 * 60 * 60 * 1000 : false;
+  }).length;
+  const emptyWorkspaces = workspaces.filter((workspace) => workspace.boards.length === 0);
+  const emptyBoards = allBoards.filter((board) =>
+    board.columns.every((column) => column.cards.filter((card) => !card.archived).length === 0)
+  );
+  const totalColumns = allBoards.reduce((sum, board) => sum + board.columns.length, 0);
+  const workspaceStats = workspaces.map((workspace) => {
+    const workspaceBoards = workspace.boards;
+    const workspaceCards = workspaceBoards.flatMap((board) =>
+      board.columns.flatMap((column) => column.cards.filter((card) => !card.archived))
+    );
+    const workspaceOverdue = workspaceCards.filter((card) => !card.completed && isOverdueDate(card.dueDate)).length;
+    return {
+      id: workspace.id,
+      title: workspace.title,
+      boards: workspaceBoards.length,
+      cards: workspaceCards.length,
+      overdue: workspaceOverdue,
+    };
+  });
+  const maxWorkspaceCards = Math.max(1, ...workspaceStats.map((workspace) => workspace.cards));
+  const boardStats = allBoards
+    .map((board) => {
+      const boardCards = board.columns.flatMap((column) => column.cards.filter((card) => !card.archived));
+      const done = boardCards.filter((card) => card.completed).length;
+      return {
+        id: board.id,
+        title: board.title,
+        cards: boardCards.length,
+        done,
+        overdue: boardCards.filter((card) => !card.completed && isOverdueDate(card.dueDate)).length,
+      };
+    })
+    .sort((a, b) => b.cards - a.cards)
+    .slice(0, 5);
+  const dashboardPrimaryStats = [
+    { label: 'Ангилалууд', value: workspaces.length, icon: <FolderOpen size={18} />, tone: 'blue' },
+    { label: 'Самбарууд', value: totalBoards, icon: <LayoutGrid size={18} />, tone: 'teal' },
+    { label: 'Таскууд', value: visibleCards.length, icon: <ClipboardList size={18} />, tone: 'violet' },
+    { label: 'Ажлууд', value: checklistItems.length, icon: <ListChecks size={18} />, tone: 'green' },
+    { label: 'Идэвхтэй', value: activeCards.length, icon: <Activity size={18} />, tone: 'cyan' },
+    { label: 'Дууссан', value: completedCards.length, icon: <CheckCircle2 size={18} />, tone: 'emerald' },
+    { label: 'Идэвхгүй', value: inactiveCards.length, icon: <TimerOff size={18} />, tone: 'slate' },
+    { label: 'Хугацаа алдсан', value: overdueCards.length, icon: <AlertTriangle size={18} />, tone: 'red' },
+  ];
+  const dashboardSecondaryStats = [
+    { label: 'Архивласан карт', value: archivedCards.length, icon: <Archive size={16} /> },
+    { label: 'Дуртай ангилал', value: starredWorkspaces.length, icon: <Star size={16} /> },
+    { label: 'Дуртай самбар', value: starredBoards.length, icon: <Star size={16} /> },
+    { label: 'Багананууд', value: totalColumns, icon: <LayoutGrid size={16} /> },
+    { label: 'Шошго', value: labelAssignments, icon: <Tag size={16} /> },
+    { label: 'Хавсралт', value: attachmentCount, icon: <Paperclip size={16} /> },
+    { label: 'Гишүүн оноолт', value: memberAssignments, icon: <UserCheck size={16} /> },
+    { label: '24 цагийн үйлдэл', value: recentActivityCount, icon: <Activity size={16} /> },
+  ];
 
   const handleCreateBoard = () => {
     const trimmed = newTitle.trim();
@@ -192,6 +324,12 @@ export default function BoardsListPage({
   const access = accessBoard ? (boardAccessMap[accessBoard.id] || { adminIds: [], memberIds: [] }) : null;
 
   const getMemberById = (id: string) => ALL_SYSTEM_MEMBERS.find((m) => m.id === id);
+  const homeMembers = ALL_SYSTEM_MEMBERS.slice(0, 3);
+
+  const closeHomeDropdowns = () => {
+    setShowHomeMembers(false);
+    setShowHomeFilter(false);
+  };
 
   const openAccessModal = (boardId: string) => {
     setAccessBoardId(boardId);
@@ -255,47 +393,129 @@ export default function BoardsListPage({
     });
   };
 
-  const filteredWorkspaces = searchQuery.trim()
-    ? workspaces.filter(
-        (ws) =>
-          ws.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          ws.boards.some((b) => b.title.toLowerCase().includes(searchQuery.toLowerCase()))
-      )
-    : workspaces;
+  const normalizedHomeFilter = homeFilterQuery.trim().toLowerCase();
+  const hasWorkspaceFilter = showStarredOnly || normalizedHomeFilter.length > 0;
+  const filteredWorkspaces = workspaces.filter((ws) => {
+    if (showStarredOnly && !ws.starred) return false;
+    if (normalizedHomeFilter && !ws.title.toLowerCase().includes(normalizedHomeFilter)) return false;
+    return true;
+  });
 
   // ============ Inside a workspace ============
   if (openWorkspace) {
     return (
-      <div className="boards-page">
+      <div className="boards-page boards-page-workspace-light">
         <div className="bg-glow bg-glow-1" />
         <div className="bg-glow bg-glow-2" />
 
-        <header className="boards-page-header">
-          <div className="boards-page-header-inner">
-            <button className="boards-back-btn" onClick={() => setOpenWorkspaceId(null)}>
+        {showHomeMembers && (
+          <div className="home-header-backdrop" onClick={closeHomeDropdowns} />
+        )}
+
+        <header className="boards-page-header home-board-header">
+          <div className="boards-page-header-inner home-board-header-inner">
+            <div className="home-header-left">
+              <button
+                className="home-topbar-btn"
+                aria-label="Буцах"
+                title="Буцах"
+                onClick={() => {
+                  closeHomeDropdowns();
+                  setOpenWorkspaceId(null);
+                }}
+              >
               <ArrowLeft size={16} />
-              <span>Буцах</span>
-            </button>
-            <div className="header-divider" />
-            <span className="workspace-header-icon">
-              {openWorkspace.icon.startsWith('http://') || openWorkspace.icon.startsWith('https://') ? (
-                <img src={openWorkspace.icon} alt="" className="workspace-header-icon-img" onError={(e) => { (e.target as HTMLImageElement).replaceWith(document.createTextNode('📁')); }} />
-              ) : (
-                openWorkspace.icon
-              )}
-            </span>
-            <div className="header-title-group">
-              <h1>{openWorkspace.title}</h1>
-              <span className="header-subtitle">{openWorkspace.boards.length} самбар</span>
+              </button>
+              <span className="workspace-header-icon workspace-header-icon-light">
+                {openWorkspace.icon.startsWith('http://') || openWorkspace.icon.startsWith('https://') ? (
+                  <img src={openWorkspace.icon} alt="" className="workspace-header-icon-img" onError={(e) => { (e.target as HTMLImageElement).replaceWith(document.createTextNode('📁')); }} />
+                ) : (
+                  openWorkspace.icon
+                )}
+              </span>
+              <h1 className="home-board-name">{openWorkspace.title}</h1>
+              <span className="workspace-topbar-count">{openWorkspace.boards.length} самбар</span>
+              <button
+                className={`home-topbar-btn ${openWorkspace.starred ? 'active' : ''}`}
+                title={openWorkspace.starred ? 'Дуртайгаас хасах' : 'Дуртай болгох'}
+                onClick={() => onToggleWorkspaceStar(openWorkspace.id)}
+              >
+                <Star size={16} fill={openWorkspace.starred ? 'currentColor' : 'none'} />
+              </button>
+              <div className="home-header-dropdown-wrapper">
+                <button
+                  className={`home-topbar-btn ${showHomeMembers ? 'active' : ''}`}
+                  aria-label="Гишүүд"
+                  title="Гишүүд"
+                  onClick={() => {
+                    setShowHomeMembers((value) => !value);
+                    setShowHomeFilter(false);
+                  }}
+                >
+                  <Users size={16} />
+                  <span className="home-notify-dot" aria-hidden="true">1</span>
+                </button>
+                {showHomeMembers && (
+                  <div className="home-topbar-dropdown home-members-dropdown">
+                    <div className="home-dropdown-header">
+                      <span>Гишүүд</span>
+                      <button onClick={() => setShowHomeMembers(false)} title="Хаах">
+                        <X size={14} />
+                      </button>
+                    </div>
+                    <div className="home-dropdown-body">
+                      {homeMembers.map((member) => (
+                        <div key={member.id} className="home-member-row">
+                          <span className="home-member-avatar" style={{ background: member.color }}>
+                            {member.initials}
+                          </span>
+                          <div>
+                            <strong>{member.name}</strong>
+                            <span>ID: {member.id}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="header-spacer" />
+            <div className="home-header-right">
+              <div className="home-avatar-group" title="Гишүүд">
+                {homeMembers.map((member) => (
+                  <span
+                    key={member.id}
+                    className="home-avatar"
+                    style={{ background: member.color }}
+                    title={member.name}
+                  >
+                    {member.initials}
+                  </span>
+                ))}
+              </div>
             <button
-              className="header-create-btn"
+                className="home-topbar-btn"
+                aria-label="Шинэ самбар"
+                title="Шинэ самбар"
               onClick={() => { setShowCreateBoard(true); setNewTitle(''); setSelectedBoardIcon(''); setBoardIconUrl(''); setIconMode('preset'); }}
             >
-              <Plus size={15} />
-              <span>Шинэ самбар</span>
+                <Plus size={18} />
             </button>
+              <button
+                className="profile-trigger-btn"
+                title="Профайл"
+                onClick={() => setShowProfileModal(true)}
+              >
+                <div className="profile-trigger-avatar" style={{ background: currentUser.color }}>
+                  {currentUser.avatarUrl ? (
+                    <img src={currentUser.avatarUrl} alt={currentUser.name} />
+                  ) : (
+                    currentUser.initials
+                  )}
+                </div>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -471,61 +691,185 @@ export default function BoardsListPage({
             }}
           />
         )}
+
+        {showProfileModal && (
+          <ProfileModal
+            profile={currentUser}
+            onSave={onUpdateProfile}
+            onClose={() => setShowProfileModal(false)}
+          />
+        )}
       </div>
     );
   }
 
   // ============ Main: Workspace list ============
   return (
-    <div className="boards-page">
+    <div className="boards-page boards-page-home-light">
       <div className="bg-glow bg-glow-1" />
       <div className="bg-glow bg-glow-2" />
 
-      <header className="boards-page-header">
-        <div className="boards-page-header-inner">
-          <div className="header-logo">
-            <Sparkles size={18} />
-          </div>
-          <div className="header-title-group">
-            <h1>Ажлын орчин</h1>
-          </div>
-          <div className="header-spacer" />
-          <div className="header-search">
-            <Search size={14} />
-            <input
-              placeholder="Хайх..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <button
-            className="header-create-btn"
-            onClick={() => { setShowCreateWorkspace(true); setNewTitle(''); setWsIconMode('preset'); setWsIconUrl(''); setSelectedIcon(WORKSPACE_ICONS[0]); }}
-          >
-            <Plus size={15} />
-            <span>Шинэ ангилал</span>
-          </button>
-          <button
-            className="header-gantt-btn"
-            onClick={onOpenGantt}
-            title="Гант диаграм"
-          >
-            <span>📊</span>
-            <span>Гант диаграм</span>
-          </button>
-          <button
-            className="profile-trigger-btn"
-            title="Профайл"
-            onClick={() => setShowProfileModal(true)}
-          >
-            <div className="profile-trigger-avatar" style={{ background: currentUser.color }}>
-              {currentUser.avatarUrl ? (
-                <img src={currentUser.avatarUrl} alt={currentUser.name} />
-              ) : (
-                currentUser.initials
+      {(showHomeMembers || showHomeFilter) && (
+        <div className="home-header-backdrop" onClick={closeHomeDropdowns} />
+      )}
+
+      <header className="boards-page-header home-board-header">
+        <div className="boards-page-header-inner home-board-header-inner">
+          <div className="home-header-left">
+            <h1 className="home-board-name">Ажлын орчин</h1>
+            <button
+              className={`home-topbar-btn ${showStarredOnly ? 'active' : ''}`}
+              title="Дуртай ангилал"
+              onClick={() => setShowStarredOnly((value) => !value)}
+            >
+              <Star size={16} />
+            </button>
+            <div className="home-header-dropdown-wrapper">
+              <button
+                className={`home-topbar-btn ${showHomeMembers ? 'active' : ''}`}
+                aria-label="Гишүүд"
+                title="Гишүүд"
+                onClick={() => {
+                  setShowHomeMembers((value) => !value);
+                  setShowHomeFilter(false);
+                }}
+              >
+                <Users size={16} />
+                <span className="home-notify-dot" aria-hidden="true">1</span>
+              </button>
+              {showHomeMembers && (
+                <div className="home-topbar-dropdown home-members-dropdown">
+                  <div className="home-dropdown-header">
+                    <span>Гишүүд</span>
+                    <button onClick={() => setShowHomeMembers(false)} title="Хаах">
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div className="home-dropdown-body">
+                    {homeMembers.map((member) => (
+                      <div key={member.id} className="home-member-row">
+                        <span className="home-member-avatar" style={{ background: member.color }}>
+                          {member.initials}
+                        </span>
+                        <div>
+                          <strong>{member.name}</strong>
+                          <span>ID: {member.id}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
-          </button>
+          </div>
+          <div className="header-spacer" />
+          <div className="home-header-right">
+            <div className="home-avatar-group" title="Гишүүд">
+              {homeMembers.map((member) => (
+                <span
+                  key={member.id}
+                  className="home-avatar"
+                  style={{ background: member.color }}
+                  title={member.name}
+                >
+                  {member.initials}
+                </span>
+              ))}
+            </div>
+            <button
+              className={`home-topbar-btn ${showStatsDashboard ? 'active' : ''}`}
+              aria-label="Хяналтын самбар"
+              title="Хяналтын самбар"
+              onClick={() => {
+                closeHomeDropdowns();
+                setShowStatsDashboard(true);
+              }}
+            >
+              <BarChart3 size={17} />
+            </button>
+            <div className="home-header-dropdown-wrapper">
+              <button
+                className={`home-topbar-btn ${showHomeFilter || hasWorkspaceFilter ? 'active' : ''}`}
+                title="Шүүлтүүр"
+                onClick={() => {
+                  setShowHomeFilter((value) => !value);
+                  setShowHomeMembers(false);
+                }}
+              >
+                <Filter size={16} />
+                {hasWorkspaceFilter && <span className="home-filter-dot" aria-hidden="true" />}
+              </button>
+              {showHomeFilter && (
+                <div className="home-topbar-dropdown home-filter-dropdown">
+                  <div className="home-dropdown-header">
+                    <span>Шүүлтүүр</span>
+                    <button onClick={() => setShowHomeFilter(false)} title="Хаах">
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div className="home-filter-search">
+                    <Search size={14} />
+                    <input
+                      placeholder="Ангиллын нэрээр хайх..."
+                      value={homeFilterQuery}
+                      onChange={(event) => setHomeFilterQuery(event.target.value)}
+                    />
+                    {homeFilterQuery && (
+                      <button onClick={() => setHomeFilterQuery('')} title="Арилгах">
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="home-filter-options">
+                    <button
+                      className={`home-filter-option ${!showStarredOnly ? 'selected' : ''}`}
+                      onClick={() => {
+                        setShowStarredOnly(false);
+                      }}
+                    >
+                      Бүх ангилал
+                    </button>
+                    <button
+                      className={`home-filter-option ${showStarredOnly ? 'selected' : ''}`}
+                      onClick={() => {
+                        setShowStarredOnly(true);
+                      }}
+                    >
+                      Дуртай ангилал
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+            <button
+              className="home-topbar-btn"
+              aria-label="Шинэ ангилал"
+              title="Шинэ ангилал"
+              onClick={() => {
+                setShowCreateWorkspace(true);
+                setNewTitle('');
+                setWsIconMode('preset');
+                setWsIconUrl('');
+                setSelectedIcon(WORKSPACE_ICONS[0]);
+                closeHomeDropdowns();
+              }}
+            >
+              <Plus size={18} />
+            </button>
+            <button
+              className="profile-trigger-btn"
+              title="Профайл"
+              onClick={() => setShowProfileModal(true)}
+            >
+              <div className="profile-trigger-avatar" style={{ background: currentUser.color }}>
+                {currentUser.avatarUrl ? (
+                  <img src={currentUser.avatarUrl} alt={currentUser.name} />
+                ) : (
+                  currentUser.initials
+                )}
+              </div>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -555,7 +899,7 @@ export default function BoardsListPage({
               <Star size={18} />
             </div>
             <div className="stat-card-info">
-              <span className="stat-card-number">{starredBoards.length}</span>
+              <span className="stat-card-number">{starredWorkspaces.length}</span>
               <span className="stat-card-label">Дуртай</span>
             </div>
           </div>
@@ -605,20 +949,29 @@ export default function BoardsListPage({
                       <span className="workspace-icon">{ws.icon}</span>
                     )}
                   </div>
-                  <div className="workspace-card-actions" onClick={(e) => e.stopPropagation()}>
+                  <div className="workspace-card-top-actions" onClick={(e) => e.stopPropagation()}>
+                    <div className="workspace-card-actions">
+                      <button
+                        className="ws-action-btn"
+                        title="Засах"
+                        onClick={() => openEditModal(ws)}
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        className="ws-action-btn danger"
+                        title="Устгах"
+                        onClick={() => setConfirmDelete({ type: 'workspace', id: ws.id })}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                     <button
-                      className="ws-action-btn"
-                      title="Засах"
-                      onClick={() => openEditModal(ws)}
+                      className={`workspace-favorite-btn ${ws.starred ? 'active' : ''}`}
+                      title={ws.starred ? 'Дуртайгаас хасах' : 'Дуртай болгох'}
+                      onClick={() => onToggleWorkspaceStar(ws.id)}
                     >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      className="ws-action-btn danger"
-                      title="Устгах"
-                      onClick={() => setConfirmDelete({ type: 'workspace', id: ws.id })}
-                    >
-                      <Trash2 size={13} />
+                      <Star size={14} fill={ws.starred ? 'currentColor' : 'none'} />
                     </button>
                   </div>
                 </div>
@@ -661,15 +1014,192 @@ export default function BoardsListPage({
             ))}
           </div>
 
-          {filteredWorkspaces.length === 0 && searchQuery && (
+          {filteredWorkspaces.length === 0 && hasWorkspaceFilter && (
             <div className="empty-state">
-              <div className="empty-state-icon">🔍</div>
-              <h3>Олдсонгүй</h3>
-              <p>"{searchQuery}" гэсэн хайлтаар ангилал олдсонгүй</p>
+              <div className="empty-state-icon">★</div>
+              <h3>{normalizedHomeFilter ? 'Ангилал олдсонгүй' : 'Дуртай ангилал алга'}</h3>
+              <p>
+                {normalizedHomeFilter
+                  ? `"${homeFilterQuery}" нэртэй ангилал олдсонгүй`
+                  : 'Ангиллын од дээр дарахад энд харагдана'}
+              </p>
             </div>
           )}
         </section>
       </div>
+
+      {showStatsDashboard && (
+        <div className="dashboard-overlay" onClick={() => setShowStatsDashboard(false)}>
+          <div className="dashboard-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="dashboard-header">
+              <div className="dashboard-title-wrap">
+                <span className="dashboard-title-icon">
+                  <BarChart3 size={20} />
+                </span>
+                <div>
+                  <p>Сайтын бүх статистик</p>
+                  <h2>Хяналтын самбар</h2>
+                </div>
+              </div>
+              <button className="dashboard-close-btn" onClick={() => setShowStatsDashboard(false)} title="Хаах">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="dashboard-hero">
+              <div>
+                <span>Нийт төлөв</span>
+                <strong>{visibleCards.length} таск / {checklistItems.length} ажил</strong>
+                <p>
+                  {overdueCards.length + overdueChecklistItems.length > 0
+                    ? `${overdueCards.length + overdueChecklistItems.length} хугацаа алдсан зүйл байна`
+                    : 'Хугацаа алдсан зүйл одоогоор алга'}
+                </p>
+              </div>
+              <div className="dashboard-hero-metric">
+                <strong>{formatPercent(completedCards.length, visibleCards.length)}</strong>
+                <span>таск биелэлт</span>
+              </div>
+            </div>
+
+            <div className="dashboard-stat-grid">
+              {dashboardPrimaryStats.map((stat) => (
+                <div key={stat.label} className={`dashboard-stat-card tone-${stat.tone}`}>
+                  <span>{stat.icon}</span>
+                  <div>
+                    <strong>{stat.value}</strong>
+                    <p>{stat.label}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="dashboard-panels">
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-title">
+                  <CheckCircle2 size={16} />
+                  <span>Биелэлт</span>
+                </div>
+                <div className="dashboard-progress-row">
+                  <span>Таск</span>
+                  <strong>{formatPercent(completedCards.length, visibleCards.length)}</strong>
+                </div>
+                <div className="dashboard-progress-track">
+                  <span style={{ width: formatPercent(completedCards.length, visibleCards.length) }} />
+                </div>
+                <div className="dashboard-progress-row">
+                  <span>Checklist ажил</span>
+                  <strong>{formatPercent(doneChecklistItems.length, checklistItems.length)}</strong>
+                </div>
+                <div className="dashboard-progress-track">
+                  <span style={{ width: formatPercent(doneChecklistItems.length, checklistItems.length) }} />
+                </div>
+              </section>
+
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-title">
+                  <AlertTriangle size={16} />
+                  <span>Анхаарах зүйлс</span>
+                </div>
+                <div className="dashboard-alert-list">
+                  <div>
+                    <strong>{overdueCards.length}</strong>
+                    <span>хугацаа алдсан таск</span>
+                  </div>
+                  <div>
+                    <strong>{overdueChecklistItems.length}</strong>
+                    <span>хугацаа алдсан ажил</span>
+                  </div>
+                  <div>
+                    <strong>{dueSoonCards.length}</strong>
+                    <span>7 хоногт дуусах</span>
+                  </div>
+                  <div>
+                    <strong>{emptyBoards.length}</strong>
+                    <span>хоосон самбар</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div className="dashboard-secondary-grid">
+              {dashboardSecondaryStats.map((stat) => (
+                <div key={stat.label} className="dashboard-mini-stat">
+                  <span>{stat.icon}</span>
+                  <div>
+                    <strong>{stat.value}</strong>
+                    <p>{stat.label}</p>
+                  </div>
+                </div>
+              ))}
+              <div className="dashboard-mini-stat">
+                <span><CalendarDays size={16} /></span>
+                <div>
+                  <strong>{dueSoonCards.length}</strong>
+                  <p>Ойрын хугацаатай</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="dashboard-panels dashboard-panels-wide">
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-title">
+                  <FolderOpen size={16} />
+                  <span>Ангиллын ачаалал</span>
+                </div>
+                <div className="dashboard-bars">
+                  {workspaceStats.length === 0 ? (
+                    <p className="dashboard-empty">Ангилал алга</p>
+                  ) : (
+                    workspaceStats.map((workspace) => (
+                      <div key={workspace.id} className="dashboard-bar-row">
+                        <div className="dashboard-bar-label">
+                          <strong>{workspace.title}</strong>
+                          <span>{workspace.boards} самбар / {workspace.cards} таск</span>
+                        </div>
+                        <div className="dashboard-bar-track">
+                          <span style={{ width: `${Math.max(6, (workspace.cards / maxWorkspaceCards) * 100)}%` }} />
+                        </div>
+                        <em>{workspace.overdue}</em>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-title">
+                  <LayoutGrid size={16} />
+                  <span>Самбарын идэвх</span>
+                </div>
+                <div className="dashboard-board-list">
+                  {boardStats.length === 0 ? (
+                    <p className="dashboard-empty">Самбар алга</p>
+                  ) : (
+                    boardStats.map((board) => (
+                      <div key={board.id} className="dashboard-board-row">
+                        <div>
+                          <strong>{board.title}</strong>
+                          <span>{board.cards} таск</span>
+                        </div>
+                        <div>
+                          <span>{board.done} дууссан</span>
+                          <em>{board.overdue} overdue</em>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+            </div>
+
+            <div className="dashboard-footer-note">
+              <span>{emptyWorkspaces.length} хоосон ангилал</span>
+              <span>{activityEntries.length} нийт үйл ажиллагаа</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showCreateWorkspace && (
         <CreateModal title="Шинэ ангилал үүсгэх" onClose={() => setShowCreateWorkspace(false)}>

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Droppable, Draggable } from '@hello-pangea/dnd';
-import { Plus, MoreHorizontal, ChevronsLeftRight, ChevronsRightLeft, X } from 'lucide-react';
+import { Plus, MoreHorizontal, ChevronsLeftRight, ChevronsRightLeft, Trash2, X } from 'lucide-react';
 import type { Card, Column } from '../types/board';
 import BoardCard from './BoardCard';
 import './BoardColumn.css';
@@ -13,6 +13,7 @@ interface Props {
   onOpenCard: (card: Card, columnId: string) => void;
   onToggleComplete: (cardId: string) => void;
   onDeleteCard: (cardId: string) => void;
+  onDeleteColumn: (columnId: string) => void;
   onEditCard: (card: Card, rect: DOMRect) => void;
   onRenameColumn: (columnId: string, newTitle: string) => void;
 }
@@ -25,6 +26,7 @@ export default function BoardColumn({
   onOpenCard,
   onToggleComplete,
   onDeleteCard,
+  onDeleteColumn,
   onEditCard,
   onRenameColumn,
 }: Props) {
@@ -32,7 +34,12 @@ export default function BoardColumn({
   const [newTitle, setNewTitle] = useState('');
   const [editingColTitle, setEditingColTitle] = useState(false);
   const [colTitleDraft, setColTitleDraft] = useState(column.title);
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
   const colTitleRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setColTitleDraft(column.title);
+  }, [column.title]);
 
   useEffect(() => {
     if (editingColTitle && colTitleRef.current) {
@@ -140,7 +147,32 @@ export default function BoardColumn({
               <button className="icon-btn" onClick={() => onToggleCollapse(column.id)} title="Эвхэх">
                 <ChevronsRightLeft size={16} />
               </button>
-              <button className="icon-btn"><MoreHorizontal size={16} /></button>
+              <div className="column-menu-wrap">
+                <button
+                  className="icon-btn"
+                  title="Жагсаалтын цэс"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowColumnMenu((prev) => !prev);
+                  }}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {showColumnMenu && (
+                  <div className="column-menu" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      className="column-menu-item danger"
+                      onClick={() => {
+                        setShowColumnMenu(false);
+                        onDeleteColumn(column.id);
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      Устгах
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
           <Droppable droppableId={column.id} type="CARD">

@@ -96,6 +96,7 @@ export interface Workspace {
   id: string;
   title: string;
   icon: string;
+  starred?: boolean;
   boards: BoardMeta[];
   createdAt: string;
 }
@@ -106,4 +107,14 @@ export interface UserProfile {
   initials: string;
   color: string;
   avatarUrl?: string;
+}
+
+export interface BoardAccess {
+  adminIds: string[];
+  memberIds: string[];
+}
+
+export interface PlannerState {
+  workspaces: Workspace[];
+  boardAccessMap: Record<string, BoardAccess>;
 }

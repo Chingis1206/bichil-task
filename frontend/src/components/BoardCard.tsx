@@ -20,6 +20,8 @@ export default function BoardCard({
   onDeleteCard,
   onEditCard,
 }: Props) {
+  const labels = card.labels || [];
+
   return (
     <Draggable draggableId={card.id} index={index}>
       {(provided, snapshot) => (
@@ -93,13 +95,12 @@ export default function BoardCard({
                     {card.label.text}
                   </span>
                 )}
-                {card.isCategory && (
-                  <span className="card-category-tag">БҮЛЭГ СЭДЭВ:</span>
-                )}
-                {card.labels && card.labels.length > 0 && (
-                  <div className="card-label-dots">
-                    {card.labels.map((l) => (
-                      <span key={l.id} className="card-label-dot" style={{ background: l.color }} />
+                {labels.length > 0 && (
+                  <div className="card-label-tags">
+                    {labels.map((l) => (
+                      <span key={l.id} className="card-label-tag" style={{ background: l.color }}>
+                        {l.text?.trim() || 'Label'}
+                      </span>
                     ))}
                   </div>
                 )}

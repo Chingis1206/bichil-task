@@ -18,19 +18,34 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  FileSpreadsheet,
+  ListChecks,
 } from 'lucide-react';
-import type { Card, Column, BoardMeta } from '../types/board';
+import type { ActivityEntry, Card, Column, BoardMeta } from '../types/board';
 import { BOARD_MEMBERS, ALL_SYSTEM_MEMBERS } from '../data/boardData';
 import type { UserProfile } from '../types/board';
 import BoardColumn from './BoardColumn';
 import CardDetailModal from './CardDetailModal';
 import CardQuickMenu, { type QuickMenuAction } from './CardQuickMenu';
 import ProfileModal from './ProfileModal';
+import TaskPage from './TaskPage';
 import './ProfileModal.css';
 import './KanbanBoard.css';
 
-let nextCardId = 100;
-const INBOX_DAYS = ['Даваа', 'Мягмар', 'Лхавга', 'Пүрэв', 'Баасан'] as const;
+const createId = (prefix: string) =>
+  `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+const createActivity = (text: string): ActivityEntry => ({
+  id: createId('act'),
+  text,
+  createdAt: new Date().toISOString(),
+  type: 'activity',
+});
+
+const withCardActivity = (card: Card, text: string): Card => ({
+  ...card,
+  activities: [...(card.activities || []), createActivity(text)],
+});
 const INBOX_WEEKS = [1, 2, 3, 4] as const;
 const INBOX_WEEK_COLORS = [
   { bg: '#1565a0', header: '#0f4c81' },
@@ -54,11 +69,7 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(board.title);
   const titleInputRef = useRef<HTMLInputElement>(null);
-
-  // Sync changes back to parent
-  useEffect(() => {
-    onBoardChange({ ...board, columns, title: boardTitle });
-  }, [columns, boardTitle]);
+  const addColumnInputRef = useRef<HTMLInputElement>(null);
 
   // Modal state
   const [modalCard, setModalCard] = useState<Card | null>(null);
@@ -73,16 +84,23 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
   } | null>(null);
 
   // Header state
-  const [starred, setStarred] = useState(false);
+  const [starred, setStarred] = useState(board.starred);
   const [showMembers, setShowMembers] = useState(false);
   const [showFilter, setShowFilter] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [filterText, setFilterText] = useState('');
   const [filterLabel, setFilterLabel] = useState('');
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [addingColumn, setAddingColumn] = useState(false);
+  const [newColumnTitle, setNewColumnTitle] = useState('');
+
+  // Sync changes back to parent
+  useEffect(() => {
+    onBoardChange({ ...board, columns, title: boardTitle, starred });
+  }, [columns, boardTitle, starred]);
 
   const [boardMembers, setBoardMembers] = useState(BOARD_MEMBERS);
-  const [activeBottomTab, setActiveBottomTab] = useState<'inbox' | 'planner' | 'board'>('board');
+  const [activeBottomTab, setActiveBottomTab] = useState<'inbox' | 'planner' | 'board' | 'task'>('board');
   const [inboxWeeklyNotes, setInboxWeeklyNotes] = useState<Record<string, string>>(() => {
     try {
       const saved = localStorage.getItem(`inbox-weekly-notes-${board.id}`);
@@ -115,6 +133,7 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
   const [selectedFriend, setSelectedFriend] = useState<SystemMember | null>(null);
   const [confirmAction, setConfirmAction] = useState<
     | { type: 'delete-card'; cardId: string }
+    | { type: 'delete-column'; columnId: string }
     | { type: 'remove-member'; memberId: string }
     | { type: 'cancel-invite'; memberId: string }
     | null
@@ -138,6 +157,12 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
       titleInputRef.current.select();
     }
   }, [editingTitle]);
+
+  useEffect(() => {
+    if (addingColumn && addColumnInputRef.current) {
+      addColumnInputRef.current.focus();
+    }
+  }, [addingColumn]);
 
   useEffect(() => {
     localStorage.setItem(`planner-notes-${board.id}`, JSON.stringify(plannerNotes));
@@ -208,11 +233,31 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
     );
   };
 
+  const handleAddColumn = () => {
+    const trimmed = newColumnTitle.trim();
+    if (!trimmed) return;
+    setColumns((prev) => [
+      ...prev,
+      {
+        id: createId('col'),
+        title: trimmed,
+        cards: [],
+      },
+    ]);
+    setNewColumnTitle('');
+    setAddingColumn(false);
+  };
+
+  const handleDeleteColumn = (columnId: string) => {
+    setConfirmAction({ type: 'delete-column', columnId });
+  };
+
   const handleAddCard = (columnId: string, title: string) => {
     const newCard: Card = {
-      id: `card-${nextCardId++}`,
+      id: createId('card'),
       title,
       completed: false,
+      activities: [createActivity('энэ картыг нэмлээ')],
     };
     setColumns((prev) =>
       prev.map((col) =>
@@ -240,16 +285,23 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
   };
 
   const handleToggleComplete = (cardId: string) => {
+    const activityText = (completed?: boolean) =>
+      completed ? 'дууссан тэмдэглэгээг болиуллаа' : 'дууссан гэж тэмдэглэлээ';
+
     setColumns((prev) =>
       prev.map((col) => ({
         ...col,
         cards: col.cards.map((c) =>
-          c.id === cardId ? { ...c, completed: !c.completed } : c
+          c.id === cardId
+            ? withCardActivity({ ...c, completed: !c.completed }, activityText(c.completed))
+            : c
         ),
       }))
     );
     if (modalCard?.id === cardId) {
-      setModalCard((prev) => prev ? { ...prev, completed: !prev.completed } : null);
+      setModalCard((prev) =>
+        prev ? withCardActivity({ ...prev, completed: !prev.completed }, activityText(prev.completed)) : null
+      );
     }
   };
 
@@ -262,7 +314,7 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
       prev.map((col) => ({
         ...col,
         cards: col.cards.map((c) =>
-          c.id === cardId ? { ...c, archived: true } : c
+          c.id === cardId ? withCardActivity({ ...c, archived: true }, 'картыг архивлалаа') : c
         ),
       }))
     );
@@ -277,8 +329,9 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
           const original = col.cards[idx];
           const copy: Card = {
             ...JSON.parse(JSON.stringify(original)),
-            id: `card-${nextCardId++}`,
+            id: createId('card'),
             title: `${original.title} (copy)`,
+            activities: [createActivity(`"${original.title}" картаас хуулбарлаж үүсгэлээ`)],
           };
           col.cards.splice(idx + 1, 0, copy);
           break;
@@ -302,9 +355,10 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
           const original = col.cards[idx];
           const mirror: Card = {
             ...JSON.parse(JSON.stringify(original)),
-            id: `card-${nextCardId++}`,
+            id: createId('card'),
             title: `${original.title}`,
             mirrorOf: original.id,
+            activities: [createActivity(`"${original.title}" картаас mirror үүсгэлээ`)],
           };
           col.cards.splice(idx + 1, 0, mirror);
           break;
@@ -361,7 +415,13 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
       const idx = srcCol.cards.findIndex((c) => c.id === cardId);
       if (idx === -1) return prev;
       const [card] = srcCol.cards.splice(idx, 1);
-      destCol.cards.splice(position, 0, card);
+      const movedCard = withCardActivity(
+        card,
+        srcCol.id === destCol.id
+          ? `картын байрлалыг ${position + 1}-р байр болгож заслаа`
+          : `"${srcCol.title}" жагсаалтаас "${destCol.title}" руу шилжүүллээ`
+      );
+      destCol.cards.splice(position, 0, movedCard);
       return newCols;
     });
     setModalCard(null);
@@ -440,6 +500,7 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
   const getConfirmText = () => {
     if (!confirmAction) return '';
     if (confirmAction.type === 'delete-card') return 'Энэ картыг устгах уу?';
+    if (confirmAction.type === 'delete-column') return 'Энэ жагсаалтыг бүх карттай нь устгах уу?';
     if (confirmAction.type === 'remove-member') return 'Энэ гишүүнийг самбараас хасах уу?';
     return 'Энэ урилгыг цуцлах уу?';
   };
@@ -454,6 +515,14 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
           cards: col.cards.filter((c) => c.id !== confirmAction.cardId),
         }))
       );
+    }
+
+    if (confirmAction.type === 'delete-column') {
+      setColumns((prev) => prev.filter((col) => col.id !== confirmAction.columnId));
+      if (modalColumnId === confirmAction.columnId) {
+        setModalCard(null);
+        setModalColumnId('');
+      }
     }
 
     if (confirmAction.type === 'remove-member') {
@@ -545,17 +614,18 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
     year: 'numeric',
   });
 
-  const handleDayNoteChange = (week: number, day: string, value: string) => {
-    setInboxWeeklyNotes((prev) => ({ ...prev, [`w${week}-${day}`]: value }));
+  const handleWeekNoteChange = (week: number, value: string) => {
+    setInboxWeeklyNotes((prev) => ({ ...prev, [`w${week}`]: value }));
   };
 
   return (
     <div className="kanban-wrapper">
       {/* Backdrop for closing dropdowns */}
-      {(showMembers || showFilter || showMoreMenu || selectedFriend) && (
+      {activeBottomTab !== 'task' && (showMembers || showFilter || showMoreMenu || selectedFriend) && (
         <div className="dropdown-backdrop" onClick={closeAllDropdowns} />
       )}
 
+      {activeBottomTab !== 'task' && (
       <header className="board-topbar">
         <div className="topbar-left">
           <button className="topbar-btn back-btn" title="Самбарууд руу буцах" onClick={onBack}>
@@ -879,6 +949,7 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
           </button>
         </div>
       </header>
+      )}
 
       {activeBottomTab === 'inbox' ? (
         <section className="inbox-weekly-view">
@@ -890,40 +961,39 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
           <div className="inbox-grid">
             {INBOX_WEEKS.map((weekNum, i) => {
               const color = INBOX_WEEK_COLORS[i];
-              const filledCount = INBOX_DAYS.filter((d) => inboxWeeklyNotes[`w${weekNum}-${d}`]).length;
+              const val = inboxWeeklyNotes[`w${weekNum}`] || '';
+              const hasContent = val.trim().length > 0;
+              
               return (
                 <div key={weekNum} className="inbox-week-col" style={{ background: color.bg }}>
                   <div className="inbox-week-title" style={{ background: color.header }}>
                     <span>{weekNum}-р долоо хоног</span>
-                    <span className={`inbox-week-badge ${filledCount === INBOX_DAYS.length ? 'full' : ''}`}>
-                      {filledCount}/{INBOX_DAYS.length}
-                    </span>
+                    {hasContent && (
+                      <span className="inbox-week-badge full">
+                        ✓
+                      </span>
+                    )}
                   </div>
                   <div className="inbox-week-body">
-                    {INBOX_DAYS.map((day) => {
-                      const val = inboxWeeklyNotes[`w${weekNum}-${day}`] || '';
-                      return (
-                        <div key={day} className="inbox-day-row">
-                          <div className="inbox-day-header">
-                            <span className="inbox-day-label">{day}</span>
-                            {val && (
-                              <button
-                                className="inbox-day-clear"
-                                title="Устгах"
-                                onClick={() => handleDayNoteChange(weekNum, day, '')}
-                              >×</button>
-                            )}
-                          </div>
-                          <textarea
-                            className="inbox-day-input"
-                            rows={2}
-                            placeholder="..."
-                            value={val}
-                            onChange={(e) => handleDayNoteChange(weekNum, day, e.target.value)}
-                          />
-                        </div>
-                      );
-                    })}
+                    <div className="inbox-day-row">
+                      <div className="inbox-day-header">
+                        <span className="inbox-day-label">Төлөвлөгөө</span>
+                        {val && (
+                          <button
+                            className="inbox-day-clear"
+                            title="Устгах"
+                            onClick={() => handleWeekNoteChange(weekNum, '')}
+                          >×</button>
+                        )}
+                      </div>
+                      <textarea
+                        className="inbox-day-input"
+                        style={{ minHeight: '120px' }} // Илүү том зай гаргахын тулд
+                        placeholder="Энэ долоо хоногийн төлөвлөгөө..."
+                        value={val}
+                        onChange={(e) => handleWeekNoteChange(weekNum, e.target.value)}
+                      />
+                    </div>
                   </div>
                 </div>
               );
@@ -976,6 +1046,8 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
             })}
           </div>
         </section>
+      ) : activeBottomTab === 'task' ? (
+        <TaskPage />
       ) : (
         <DragDropContext onDragEnd={handleDragEnd}>
           <Droppable droppableId="board" type="COLUMN" direction="horizontal">
@@ -995,15 +1067,49 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
                     onOpenCard={handleOpenCard}
                     onToggleComplete={handleToggleComplete}
                     onDeleteCard={handleDeleteCard}
+                    onDeleteColumn={handleDeleteColumn}
                     onEditCard={handleEditCard}
                     onRenameColumn={handleRenameColumn}
                   />
                 ))}
                 {provided.placeholder}
-                <button className="add-list-btn">
-                  <Plus size={16} />
-                  Add another list
-                </button>
+                {addingColumn ? (
+                  <div className="add-list-form">
+                    <input
+                      ref={addColumnInputRef}
+                      className="add-list-input"
+                      placeholder="Жагсаалтын нэр..."
+                      value={newColumnTitle}
+                      onChange={(e) => setNewColumnTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAddColumn();
+                        if (e.key === 'Escape') {
+                          setAddingColumn(false);
+                          setNewColumnTitle('');
+                        }
+                      }}
+                    />
+                    <div className="add-list-actions">
+                      <button className="add-list-submit" onClick={handleAddColumn}>
+                        Add list
+                      </button>
+                      <button
+                        className="add-list-cancel"
+                        onClick={() => {
+                          setAddingColumn(false);
+                          setNewColumnTitle('');
+                        }}
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button className="add-list-btn" onClick={() => setAddingColumn(true)}>
+                    <Plus size={16} />
+                    Add another list
+                  </button>
+                )}
               </div>
             )}
           </Droppable>
@@ -1011,18 +1117,23 @@ export default function KanbanBoard({ board, onBack, onBoardChange, currentUser,
       )}
 
       <footer className="board-bottombar">
-        <button className={`bottom-btn ${activeBottomTab === 'inbox' ? 'active' : ''}`} onClick={() => setActiveBottomTab('inbox')}>
-          <Inbox size={16} /> Inbox
-        </button>
-        <button className={`bottom-btn ${activeBottomTab === 'planner' ? 'active' : ''}`} onClick={() => setActiveBottomTab('planner')}>
-          <Calendar size={16} /> Planner
-        </button>
-        <button className={`bottom-btn ${activeBottomTab === 'board' ? 'active' : ''}`} onClick={() => setActiveBottomTab('board')}>
-          <LayoutGrid size={16} /> Board
-        </button>
-        <button className="bottom-btn" onClick={onOpenGantt}>
-          <LayoutGrid size={16} /> Switch boards
-        </button>
+        <div className="bottombar-inner">
+          <button className={`bottom-btn ${activeBottomTab === 'inbox' ? 'active' : ''}`} onClick={() => setActiveBottomTab('inbox')}>
+            <Inbox size={16} /> 7 хоног
+          </button>
+          <button className={`bottom-btn ${activeBottomTab === 'planner' ? 'active' : ''}`} onClick={() => setActiveBottomTab('planner')}>
+            <Calendar size={16} /> Календарь
+          </button>
+          <button className={`bottom-btn ${activeBottomTab === 'board' ? 'active' : ''}`} onClick={() => setActiveBottomTab('board')}>
+            <LayoutGrid size={16} /> Төлөвлөгөө
+          </button>
+          <button className={`bottom-btn ${activeBottomTab === 'task' ? 'active' : ''}`} onClick={() => setActiveBottomTab('task')}>
+            <ListChecks size={16} /> Task
+          </button>
+          <button className="bottom-btn" onClick={onOpenGantt}>
+            <FileSpreadsheet size={16} /> Excel
+          </button>
+        </div>
       </footer>
 
       {/* Card Detail Modal */}

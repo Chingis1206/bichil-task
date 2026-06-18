@@ -29,7 +29,7 @@ import {
   Share2,
   Archive,
 } from 'lucide-react';
-import type { Card, Column, CardMember, ActivityEntry } from '../types/board';
+import type { Card, Column, CardMember, ActivityEntry, CardLabel } from '../types/board';
 import { BOARD_MEMBERS } from '../data/boardData';
 import AddMenuPanel, { type PanelName } from './AddMenuPanel';
 import LabelsPanel from './LabelsPanel';
@@ -41,6 +41,18 @@ import MoveCardPanel from './MoveCardPanel';
 import CoverPanel from './CoverPanel';
 import './CardDetailModal.css';
 import './Panels.css';
+
+const LABEL_FALLBACK_NAMES: Record<string, string> = {
+  'lbl-1': 'Ногоон',
+  'lbl-2': 'Шар',
+  'lbl-3': 'Улбар шар',
+  'lbl-4': 'Улаан',
+  'lbl-5': 'Нил ягаан',
+  'lbl-6': 'Цэнхэр',
+};
+
+const getLabelDisplayText = (label: CardLabel) =>
+  (label.text || '').trim() || LABEL_FALLBACK_NAMES[label.id] || 'Нэргүй label';
 
 interface Props {
   card: Card;
@@ -134,13 +146,24 @@ export default function CardDetailModal({
     return { ...updatedCard, activities: [...(updatedCard.activities || []), entry] };
   };
 
+  const findChecklistItem = (clId: string, itemId: string) => {
+    const checklist = card.checklists?.find((c) => c.id === clId);
+    return checklist?.items.find((i) => i.id === itemId);
+  };
+
   const formatActivityTime = (isoString: string): string => {
     const date = new Date(isoString);
     const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-    if (diffSec < 60) return 'just now';
+    if (diffSec < 60) return 'саяхан';
     if (diffSec < 3600) return `${Math.floor(diffSec / 60)} мин өмнө`;
     if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} цаг өмнө`;
-    return date.toLocaleDateString('mn-MN', { month: 'short', day: 'numeric', year: 'numeric' });
+    return date.toLocaleString('mn-MN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   };
 
   // --------------------------
@@ -193,12 +216,21 @@ export default function CardDetailModal({
   };
 
   const handleAssignChecklistItem = (clId: string, itemId: string, member: CardMember | undefined) => {
+    const item = findChecklistItem(clId, itemId);
+    const previous = item?.assignee;
     const checklists = (card.checklists || []).map((cl) =>
       cl.id === clId
         ? { ...cl, items: cl.items.map((i) => i.id === itemId ? { ...i, assignee: member } : i) }
         : cl
     );
-    onUpdate({ ...card, checklists });
+    const updated = { ...card, checklists };
+    const itemName = item?.text || 'жагсаалтын зүйл';
+    const text = member
+      ? previous
+        ? `"${itemName}" зүйлд оноосон гишүүнийг ${previous.name} → ${member.name} болгож заслаа`
+        : `"${itemName}" зүйлд ${member.name} гишүүнийг оноолоо`
+      : `"${itemName}" зүйлээс ${previous?.name || 'гишүүн'} оноолтыг устгалаа`;
+    onUpdate(withActivity(updated, text));
   };
 
   const handleDeleteChecklist = (clId: string) => {
@@ -220,32 +252,61 @@ export default function CardDetailModal({
   };
 
   const handleSetChecklistItemDueDate = (clId: string, itemId: string, date: string | undefined) => {
+    const item = findChecklistItem(clId, itemId);
     const checklists = (card.checklists || []).map((cl) =>
       cl.id === clId
         ? { ...cl, items: cl.items.map((i) => i.id === itemId ? { ...i, dueDate: date } : i) }
         : cl
     );
-    onUpdate({ ...card, checklists });
+    const updated = { ...card, checklists };
+    const itemName = item?.text || 'жагсаалтын зүйл';
+    const text = date
+      ? item?.dueDate
+        ? `"${itemName}" зүйлийн дуусах огноог заслаа`
+        : `"${itemName}" зүйлд дуусах огноо нэмлээ`
+      : `"${itemName}" зүйлээс дуусах огноог устгалаа`;
+    onUpdate(withActivity(updated, text));
   };
 
   const handleSetCover = (url: string | undefined) => {
-    onUpdate({ ...card, image: url });
+    const coverType = url?.startsWith('#') ? 'cover өнгө' : 'cover зураг';
+    const text = url
+      ? card.image
+        ? `${coverType}-ийг заслаа`
+        : `${coverType} нэмлээ`
+      : 'cover-ийг устгалаа';
+    onUpdate(withActivity({ ...card, image: url }, text));
   };
 
   const handleSetCoverSize = (size: 'full' | 'half') => {
-    onUpdate({ ...card, coverSize: size });
+    if (card.coverSize === size) return;
+    const label = size === 'full' ? 'бүтэн' : 'хагас';
+    onUpdate(withActivity({ ...card, coverSize: size }, `cover хэмжээг "${label}" болгож заслаа`));
   };
 
   // ---- Panel update wrappers ----
-  const handleLabelsUpdate = (updatedCard: Card) => {
+  const handleLabelsUpdate = (updatedCard: Card, activityText?: string) => {
+    if (activityText) {
+      onUpdate(withActivity(updatedCard, activityText));
+      return;
+    }
+
     const oldLabels = card.labels || [];
     const newLabels = updatedCard.labels || [];
     const added = newLabels.filter((l) => !oldLabels.find((ol) => ol.id === l.id));
     const removed = oldLabels.filter((l) => !newLabels.find((nl) => nl.id === l.id));
+    const edited = newLabels.filter((l) => {
+      const old = oldLabels.find((ol) => ol.id === l.id);
+      return old && (old.text !== l.text || old.color !== l.color);
+    });
     let c = updatedCard;
-    for (const l of added) c = withActivity(c, `"${l.text || l.color}" шошго нэмлээ`);
-    for (const l of removed) c = withActivity(c, `"${l.text || l.color}" шошгыг хаслаа`);
-    onUpdate(added.length > 0 || removed.length > 0 ? c : updatedCard);
+    for (const l of added) c = withActivity(c, `"${getLabelDisplayText(l)}" шошго нэмлээ`);
+    for (const l of removed) c = withActivity(c, `"${getLabelDisplayText(l)}" шошгыг хаслаа`);
+    for (const l of edited) {
+      const old = oldLabels.find((ol) => ol.id === l.id);
+      c = withActivity(c, `"${getLabelDisplayText(old || l)}" шошгыг засаж "${getLabelDisplayText(l)}" болгов`);
+    }
+    onUpdate(added.length > 0 || removed.length > 0 || edited.length > 0 ? c : updatedCard);
   };
 
   const handleDatesUpdate = (updatedCard: Card) => {
@@ -278,6 +339,28 @@ export default function CardDetailModal({
     for (const m of added) c = withActivity(c, `${m.name} гишүүнийг нэмлээ`);
     for (const m of removed) c = withActivity(c, `${m.name} гишүүнийг хаслаа`);
     onUpdate(added.length > 0 || removed.length > 0 ? c : updatedCard);
+  };
+
+  const handleCustomFieldsUpdate = (
+    updatedCard: Card,
+    fieldName: string,
+    previousValue: string,
+    nextValue: string
+  ) => {
+    const oldText = previousValue.trim();
+    const newText = nextValue.trim();
+    if (oldText === newText) {
+      onUpdate(updatedCard);
+      return;
+    }
+
+    const text = newText
+      ? oldText
+        ? `"${fieldName}" талбарыг "${oldText}" → "${newText}" болгож заслаа`
+        : `"${fieldName}" талбарт "${newText}" нэмлээ`
+      : `"${fieldName}" талбарын утгыг устгалаа`;
+
+    onUpdate(withActivity(updatedCard, text));
   };
   // --------------------------------
 
@@ -428,9 +511,15 @@ export default function CardDetailModal({
                 <span className="pop-label">Labels</span>
                 <div className="modal-labels-row">
                   {card.labels.map((l) => (
-                    <span key={l.id} className="modal-label-tag" style={{ background: l.color }}>
-                      {l.text || ''}
-                    </span>
+                    <button
+                      key={l.id}
+                      className="modal-label-tag"
+                      style={{ background: l.color }}
+                      onClick={() => setOpenPanel('labels')}
+                      title="Label засах"
+                    >
+                      {getLabelDisplayText(l)}
+                    </button>
                   ))}
                   <button className="modal-label-add" onClick={() => setOpenPanel('labels')}>
                     <Plus size={14} />
@@ -606,7 +695,7 @@ export default function CardDetailModal({
             </div>
 
             {/* Нэмэлт багаж */}
-            <CustomFieldsSection card={card} onUpdate={onUpdate} />
+            <CustomFieldsSection card={card} onUpdate={handleCustomFieldsUpdate} />
           </div>
 
           {/* Right sidebar - Activity */}
@@ -956,16 +1045,42 @@ const DEFAULT_CUSTOM_FIELDS: CustomField[] = [
   { id: 'cf-3', name: 'Гүйцэтгэл', type: 'text' },
 ];
 
-function CustomFieldsSection({ card, onUpdate }: { card: Card; onUpdate: (card: Card) => void }) {
+function CustomFieldsSection({
+  card,
+  onUpdate,
+}: {
+  card: Card;
+  onUpdate: (card: Card, fieldName: string, previousValue: string, nextValue: string) => void;
+}) {
   const fields = card.customFields && card.customFields.length > 0
     ? card.customFields
     : DEFAULT_CUSTOM_FIELDS;
 
   const [showAll, setShowAll] = useState(true);
+  const [draftFields, setDraftFields] = useState(fields);
 
-  const updateField = (fieldId: string, value: string) => {
-    const updated = fields.map((f) => f.id === fieldId ? { ...f, value } : f);
-    onUpdate({ ...card, customFields: updated });
+  useEffect(() => {
+    setDraftFields(fields);
+  }, [card.customFields, card.id]);
+
+  const commitField = (fieldId: string, value: string) => {
+    const current = fields.find((f) => f.id === fieldId);
+    const draft = draftFields.find((f) => f.id === fieldId);
+    const fieldName = draft?.name || current?.name || 'Нэмэлт талбар';
+    const previousValue = current?.value || '';
+    const nextValue = value;
+
+    if (previousValue === nextValue) return;
+
+    const updated = draftFields.map((f) => f.id === fieldId ? { ...f, value: nextValue } : f);
+    setDraftFields(updated);
+    onUpdate({ ...card, customFields: updated }, fieldName, previousValue, nextValue);
+  };
+
+  const updateDraftField = (fieldId: string, value: string) => {
+    setDraftFields((prev) =>
+      prev.map((f) => f.id === fieldId ? { ...f, value } : f)
+    );
   };
 
   return (
@@ -983,14 +1098,14 @@ function CustomFieldsSection({ card, onUpdate }: { card: Card; onUpdate: (card: 
       </div>
       {showAll && (
         <div className="cf-grid">
-          {fields.map((field) => (
+          {draftFields.map((field) => (
             <div key={field.id} className="cf-item">
               <span className="cf-label">{field.name}:</span>
               {field.type === 'select' ? (
                 <select
                   className="cf-input cf-select"
                   value={field.value || ''}
-                  onChange={(e) => updateField(field.id, e.target.value)}
+                  onChange={(e) => commitField(field.id, e.target.value)}
                 >
                   <option value="">Select...</option>
                   {field.options?.map((opt) => (
@@ -1002,7 +1117,13 @@ function CustomFieldsSection({ card, onUpdate }: { card: Card; onUpdate: (card: 
                   className="cf-input"
                   placeholder="Add value..."
                   value={field.value || ''}
-                  onChange={(e) => updateField(field.id, e.target.value)}
+                  onChange={(e) => updateDraftField(field.id, e.target.value)}
+                  onBlur={(e) => commitField(field.id, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                  }}
                 />
               )}
             </div>

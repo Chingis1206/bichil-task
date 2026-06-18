@@ -3,7 +3,7 @@ import { ArrowLeft, Plus, Trash2, ChevronDown, ChevronRight, Printer } from 'luc
 import type { UserProfile } from '../types/board';
 import './GanttPage.css';
 
-// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Types
 
 export interface GanttMilestone {
   id: string;
@@ -56,43 +56,43 @@ function fmtShortDate(s: string) {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-const DAY_ABBR = ['ÐÐ¯', 'Ð”Ð', 'ÐœÐ¯', 'Ð›Ð¥', 'ÐŸÒ®', 'Ð‘Ð', 'Ð‘Ð¯'];
-const MONTH_MN = ['1-Ñ€ ÑÐ°Ñ€','2-Ñ€ ÑÐ°Ñ€','3-Ñ€ ÑÐ°Ñ€','4-Ñ€ ÑÐ°Ñ€','5-Ñ€ ÑÐ°Ñ€','6-Ñ€ ÑÐ°Ñ€',
-  '7-Ñ€ ÑÐ°Ñ€','8-Ñ€ ÑÐ°Ñ€','9-Ñ€ ÑÐ°Ñ€','10-Ñ€ ÑÐ°Ñ€','11-Ñ€ ÑÐ°Ñ€','12-Ñ€ ÑÐ°Ñ€'];
+const DAY_ABBR = ['НЯ', 'ДА', 'МЯ', 'ЛХ', 'ПҮ', 'БА', 'БЯ'];
+const MONTH_MN = ['1-р сар', '2-р сар', '3-р сар', '4-р сар', '5-р сар', '6-р сар',
+  '7-р сар', '8-р сар', '9-р сар', '10-р сар', '11-р сар', '12-р сар'];
 const PRIORITIES = ['', 'Low', 'Medium', 'High'];
 const PRIORITY_COLORS: Record<string, string> = {
   High: '#c0392b', Medium: '#e67e22', Low: '#27ae60', '': '',
 };
 
 const DEFAULT_MILESTONES: GanttMilestone[] = [
-  { id: 'm1', label: 'ÐšÐžÐœÐŸÐÐÐ˜Ð¢ ÐÐ–Ð˜Ð›', startDate: '2026-05-01', endDate: '2026-05-10', color: '#e67e22' },
-  { id: 'm2', label: 'Ð—Ð£Ð Ð¨Ð˜Ð›ÐÐÐ¡ Ð¥Ð­Ð’Ð¨Ð˜Ð› Ð Ð£Ð£', startDate: '2026-04-27', endDate: '2026-05-10', color: '#7f8c8d' },
-  { id: 'm3', label: 'ÐÐ Ð“Ð Ð¥Ð­ÐœÐ–Ð­Ð­', startDate: '2026-05-11', endDate: '2026-05-17', color: '#2980b9' },
-  { id: 'm4', label: 'Ð˜Ð”Ð­Ð’Ð¥Ð–Ò®Ò®Ð›Ð­Ð›Ð¢', startDate: '2026-05-18', endDate: '2026-05-24', color: '#d4ac0d' },
-  { id: 'm5', label: 'Ò®Ð  Ð”Ò®Ð / Ð¢ÐÐ™Ð›ÐÐ', startDate: '2026-05-25', endDate: '2026-05-30', color: '#27ae60' },
+  { id: 'm1', label: 'КОМПАНИТ АЖИЛ', startDate: '2026-05-01', endDate: '2026-05-10', color: '#e67e22' },
+  { id: 'm2', label: 'ЗУРШЛААС ХЭВШИЛ РҮҮ', startDate: '2026-04-27', endDate: '2026-05-10', color: '#7f8c8d' },
+  { id: 'm3', label: 'АРГА ХЭМЖЭЭ', startDate: '2026-05-11', endDate: '2026-05-17', color: '#2980b9' },
+  { id: 'm4', label: 'ИДЭВХЖҮҮЛЭЛТ', startDate: '2026-05-18', endDate: '2026-05-24', color: '#d4ac0d' },
+  { id: 'm5', label: 'ҮР ДҮН / ТАЙЛАН', startDate: '2026-05-25', endDate: '2026-05-30', color: '#27ae60' },
 ];
 
 let nextRowId = 200;
 
 const DEFAULT_ROWS: GanttRow[] = [
-  { id: 'r1', number: '1.0', priority: 'Medium', task: 'Ð¡ÑÐ´ÑÐ²', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-20', progress: 25, actualStart: '2026-04-03', actualEnd: '2026-04-22', quality: '', isGroup: true },
-  { id: 'r2', number: '1.1', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 33, actualStart: '2026-04-05', actualEnd: '2026-04-15', quality: '', isGroup: false, parentId: 'r1' },
-  { id: 'r3', number: '1.2', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-08', planEnd: '2026-04-20', progress: 100, actualStart: '2026-04-08', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r1' },
-  { id: 'r4', number: '1.3', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-13', planEnd: '2026-04-20', progress: 90, actualStart: '2026-04-13', actualEnd: '2026-04-18', quality: '', isGroup: false, parentId: 'r1' },
-  { id: 'r5', number: '1.4', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 33, actualStart: '2026-04-03', actualEnd: '2026-04-12', quality: '', isGroup: false, parentId: 'r1' },
-  { id: 'r5a', number: '1.5', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-08', planEnd: '2026-04-20', progress: 100, actualStart: '2026-04-09', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r1' },
-  { id: 'r5b', number: '1.6', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-13', planEnd: '2026-04-20', progress: 90, actualStart: '2026-04-13', actualEnd: '2026-04-22', quality: '', isGroup: false, parentId: 'r1' },
-  { id: 'r6', number: '2.0', priority: '', task: 'Ð¡ÑÐ´ÑÐ²', subTask: '', partner: '', cost: '', planStart: '2026-04-21', planEnd: '2026-06-21', progress: 40, actualStart: '2026-04-22', actualEnd: '2026-06-21', quality: '', isGroup: true },
-  { id: 'r7', number: '2.1', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-21', planEnd: '2026-06-17', progress: 70, actualStart: '2026-04-22', actualEnd: '2026-06-21', quality: '', isGroup: false, parentId: 'r6' },
-  { id: 'r7a', number: '2.2', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-05-05', planEnd: '2026-06-21', progress: 60, actualStart: '2026-05-03', actualEnd: '2026-06-19', quality: '', isGroup: false, parentId: 'r6' },
-  { id: 'r7b', number: '2.3', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '', planEnd: '', progress: 0, actualStart: '', actualEnd: '', quality: '', isGroup: false, parentId: 'r6' },
-  { id: 'r7c', number: '2.4', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '', planEnd: '', progress: 0, actualStart: '', actualEnd: '', quality: '', isGroup: false, parentId: 'r6' },
-  { id: 'r7d', number: '2.5', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '', planEnd: '', progress: 0, actualStart: '', actualEnd: '', quality: '', isGroup: false, parentId: 'r6' },
-  { id: 'r8', number: '3.0', priority: '', task: 'Ð¡ÑÐ´ÑÐ²', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 25, actualStart: '2026-04-03', actualEnd: '2026-04-11', quality: '', isGroup: true },
-  { id: 'r9', number: '3.1', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 33, actualStart: '2026-04-03', actualEnd: '2026-04-11', quality: '', isGroup: false, parentId: 'r8' },
-  { id: 'r9a', number: '3.2', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-08', planEnd: '2026-04-20', progress: 100, actualStart: '2026-04-08', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r8' },
-  { id: 'r9b', number: '3.3', priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»', subTask: '', partner: '', cost: '', planStart: '2026-04-13', planEnd: '2026-04-20', progress: 90, actualStart: '2026-04-13', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r8' },
-  { id: 'r10', number: '4.0', priority: '', task: 'Ð¡ÑÐ´ÑÐ²', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 40, actualStart: '2026-04-03', actualEnd: '2026-04-11', quality: '', isGroup: true },
+  { id: 'r1', number: '1.0', priority: 'Medium', task: 'Сэдэв', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-20', progress: 25, actualStart: '2026-04-03', actualEnd: '2026-04-22', quality: '', isGroup: true },
+  { id: 'r2', number: '1.1', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 33, actualStart: '2026-04-05', actualEnd: '2026-04-15', quality: '', isGroup: false, parentId: 'r1' },
+  { id: 'r3', number: '1.2', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-08', planEnd: '2026-04-20', progress: 100, actualStart: '2026-04-08', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r1' },
+  { id: 'r4', number: '1.3', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-13', planEnd: '2026-04-20', progress: 90, actualStart: '2026-04-13', actualEnd: '2026-04-18', quality: '', isGroup: false, parentId: 'r1' },
+  { id: 'r5', number: '1.4', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 33, actualStart: '2026-04-03', actualEnd: '2026-04-12', quality: '', isGroup: false, parentId: 'r1' },
+  { id: 'r5a', number: '1.5', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-08', planEnd: '2026-04-20', progress: 100, actualStart: '2026-04-09', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r1' },
+  { id: 'r5b', number: '1.6', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-13', planEnd: '2026-04-20', progress: 90, actualStart: '2026-04-13', actualEnd: '2026-04-22', quality: '', isGroup: false, parentId: 'r1' },
+  { id: 'r6', number: '2.0', priority: '', task: 'Сэдэв', subTask: '', partner: '', cost: '', planStart: '2026-04-21', planEnd: '2026-06-21', progress: 40, actualStart: '2026-04-22', actualEnd: '2026-06-21', quality: '', isGroup: true },
+  { id: 'r7', number: '2.1', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-21', planEnd: '2026-06-17', progress: 70, actualStart: '2026-04-22', actualEnd: '2026-06-21', quality: '', isGroup: false, parentId: 'r6' },
+  { id: 'r7a', number: '2.2', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-05-05', planEnd: '2026-06-21', progress: 60, actualStart: '2026-05-03', actualEnd: '2026-06-19', quality: '', isGroup: false, parentId: 'r6' },
+  { id: 'r7b', number: '2.3', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '', planEnd: '', progress: 0, actualStart: '', actualEnd: '', quality: '', isGroup: false, parentId: 'r6' },
+  { id: 'r7c', number: '2.4', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '', planEnd: '', progress: 0, actualStart: '', actualEnd: '', quality: '', isGroup: false, parentId: 'r6' },
+  { id: 'r7d', number: '2.5', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '', planEnd: '', progress: 0, actualStart: '', actualEnd: '', quality: '', isGroup: false, parentId: 'r6' },
+  { id: 'r8', number: '3.0', priority: '', task: 'Сэдэв', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 25, actualStart: '2026-04-03', actualEnd: '2026-04-11', quality: '', isGroup: true },
+  { id: 'r9', number: '3.1', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 33, actualStart: '2026-04-03', actualEnd: '2026-04-11', quality: '', isGroup: false, parentId: 'r8' },
+  { id: 'r9a', number: '3.2', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-08', planEnd: '2026-04-20', progress: 100, actualStart: '2026-04-08', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r8' },
+  { id: 'r9b', number: '3.3', priority: '', task: 'Задрах ажил', subTask: '', partner: '', cost: '', planStart: '2026-04-13', planEnd: '2026-04-20', progress: 90, actualStart: '2026-04-13', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r8' },
+  { id: 'r10', number: '4.0', priority: '', task: 'Сэдэв', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 40, actualStart: '2026-04-03', actualEnd: '2026-04-11', quality: '', isGroup: true },
   { id: 'r11', number: '4.1', priority: '', task: 'Sub Task 1', subTask: '', partner: '', cost: '', planStart: '2026-04-03', planEnd: '2026-04-11', progress: 70, actualStart: '2026-04-03', actualEnd: '2026-04-11', quality: '', isGroup: false, parentId: 'r10' },
   { id: 'r12', number: '4.2', priority: '', task: 'Sub Task 2', subTask: '', partner: '', cost: '', planStart: '2026-04-08', planEnd: '2026-04-20', progress: 60, actualStart: '2026-04-08', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r10' },
   { id: 'r13', number: '4.3', priority: '', task: 'Sub Task 3', subTask: '', partner: '', cost: '', planStart: '2026-04-13', planEnd: '2026-04-20', progress: 50, actualStart: '2026-04-13', actualEnd: '2026-04-20', quality: '', isGroup: false, parentId: 'r10' },
@@ -126,7 +126,7 @@ function EditCell({ value, onChange, type = 'text' }: {
   }
   return (
     <span className="gec-text" onClick={() => { setDraft(value); setEditing(true); }}>
-      {type === 'date' ? (fmtShortDate(value) || <span className="gec-empty">â€”</span>) : (value || <span className="gec-empty">â€”</span>)}
+      {type === 'date' ? (fmtShortDate(value) || <span className="gec-empty">-</span>) : (value || <span className="gec-empty">-</span>)}
     </span>
   );
 }
@@ -157,7 +157,7 @@ function ProgressCell({ value, onChange }: { value: number; onChange: (v: number
     );
   }
   return (
-    <div className="gprog-wrap" onClick={() => { setDraft(String(value)); setEditing(true); }} title="Ð”Ð°Ñ€Ð¶ Ð·Ð°ÑÐ°Ñ…">
+    <div className="gprog-wrap" onClick={() => { setDraft(String(value)); setEditing(true); }} title="Дарж засах">
       <div className="gprog-track">
         <div className="gprog-fill" style={{ width: `${value}%`, background: color }} />
       </div>
@@ -177,7 +177,7 @@ function PriorityCell({ value, onChange }: { value: string; onChange: (v: string
       style={value ? { background: PRIORITY_COLORS[value], color: '#fff', borderColor: PRIORITY_COLORS[value] } : undefined}
     >
       {PRIORITIES.map((p) => (
-        <option key={p} value={p}>{p || 'â€”'}</option>
+        <option key={p} value={p}>{p || '-'}</option>
       ))}
     </select>
   );
@@ -191,11 +191,11 @@ interface Props {
   projectTitle?: string;
 }
 
-export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð‘Ð¸Ð·Ð½ÐµÑ Ñ…Ó©Ð³Ð¶Ð»Ð¸Ð¹Ð½ Ð³Ð°Ð·Ñ€Ñ‹Ð½ Ñ‚Ó©Ð»Ó©Ð²Ð»Ó©Ð³Ó©Ó©' }: Props) {
+export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Бизнес хөгжлийн газрын төлөвлөгөө' }: Props) {
   const [rows, setRows] = useState<GanttRow[]>(DEFAULT_ROWS);
   const [milestones] = useState<GanttMilestone[]>(DEFAULT_MILESTONES);
-  const [department, setDepartment] = useState('Ð‘Ð¸Ð·Ð½ÐµÑ Ñ…Ó©Ð³Ð¶Ð»Ð¸Ð¹Ð½ Ð³Ð°Ð·Ð°Ñ€');
-  const [responsible, setResponsible] = useState('ÐÑÐ³Ñ‚Ð³ÑÐ»');
+  const [department, setDepartment] = useState('Бизнес хөгжлийн газар');
+  const [responsible, setResponsible] = useState('Нэгтгэл');
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [mode, setMode] = useState<'split' | 'table'>('split');
 
@@ -216,8 +216,6 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
   // â”€â”€ Date range â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const allDates = rows.flatMap((r) => [r.planStart, r.planEnd, r.actualStart, r.actualEnd].filter(Boolean));
   const today = new Date().toISOString().slice(0, 10);
-  const minDateStr = allDates.reduce((a, b) => (a < b ? a : b), today);
-  const maxDateStr = allDates.reduce((a, b) => (a > b ? a : b), today);
 
   const msStartDates = milestones.map((m) => m.startDate).filter(Boolean);
   const msEndDates = milestones.map((m) => m.endDate).filter(Boolean);
@@ -236,11 +234,11 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
     if (d.getMonth() === cur.month && d.getFullYear() === cur.year) {
       cur.count++;
     } else {
-      monthSpans.push({ label: `${cur.year} Ð¾Ð½Ñ‹ ${MONTH_MN[cur.month]}`, days: cur.count });
+      monthSpans.push({ label: `${cur.year} оны ${MONTH_MN[cur.month]}`, days: cur.count });
       cur = { month: d.getMonth(), year: d.getFullYear(), count: 1 };
     }
   }
-  monthSpans.push({ label: `${cur.year} Ð¾Ð½Ñ‹ ${MONTH_MN[cur.month]}`, days: cur.count });
+  monthSpans.push({ label: `${cur.year} оны ${MONTH_MN[cur.month]}`, days: cur.count });
 
   const COL_W = 28;
   const ROW_H = 32;
@@ -254,7 +252,7 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
   function addGroupRow() {
     const maxNum = rows.reduce((mx, r) => { const n = parseFloat(r.number); return n > mx ? n : mx; }, 0);
     setRows((prev) => [...prev, {
-      id: `r-${nextRowId++}`, number: `${Math.floor(maxNum) + 1}.0`, priority: '', task: 'Ð¡ÑÐ´ÑÐ²',
+      id: `r-${nextRowId++}`, number: `${Math.floor(maxNum) + 1}.0`, priority: '', task: 'Сэдэв',
       subTask: '', partner: '', cost: '', planStart: '', planEnd: '', progress: 0,
       actualStart: '', actualEnd: '', quality: '', isGroup: true,
     }]);
@@ -266,7 +264,7 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
     const groupNum = Math.floor(parseFloat(parent.number));
     const siblings = rows.filter((r) => r.parentId === parentId);
     setRows((prev) => [...prev, {
-      id: `r-${nextRowId++}`, number: `${groupNum}.${siblings.length + 1}`, priority: '', task: 'Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»',
+      id: `r-${nextRowId++}`, number: `${groupNum}.${siblings.length + 1}`, priority: '', task: 'Задрах ажил',
       subTask: '', partner: '', cost: '', planStart: parent.planStart, planEnd: parent.planEnd,
       progress: 0, actualStart: '', actualEnd: '', quality: '', isGroup: false, parentId,
     }]);
@@ -317,7 +315,7 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
 
       {/* â”€â”€ Top header â”€â”€ */}
       <div className="gp-header">
-        <button className="gp-back" onClick={onBack}><ArrowLeft size={14} /> Ð‘ÑƒÑ†Ð°Ñ…</button>
+        <button className="gp-back" onClick={onBack}><ArrowLeft size={14} /> Буцах</button>
         <div className="gp-title-block">
           <h1 className="gp-main-title">{projectTitle}</h1>
           <span className="gp-year-badge">
@@ -329,7 +327,7 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
           {milestones.map((m) => (
             <div key={m.id} className="gp-ms-chip" style={{ background: m.color }}>
               <span className="gp-ms-chip-label">{m.label}</span>
-              <span className="gp-ms-chip-sub">ÐÑÑ€</span>
+              <span className="gp-ms-chip-sub">Нэр</span>
             </div>
           ))}
         </div>
@@ -338,20 +336,20 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
       {/* â”€â”€ Meta bar â”€â”€ */}
       <div className="gp-meta">
         <div className="gp-meta-item">
-          <span className="gp-meta-lbl">Ð“Ð°Ð·Ð°Ñ€ Ð½ÑÐ³Ð¶:</span>
+          <span className="gp-meta-lbl">Газар нэгж:</span>
           <input className="gp-meta-inp" value={department} onChange={(e) => setDepartment(e.target.value)} />
         </div>
         <div className="gp-meta-item">
-          <span className="gp-meta-lbl">Ð¥Ð°Ñ€Ð¸ÑƒÑ†Ð°Ð³Ñ‡:</span>
+          <span className="gp-meta-lbl">Хариуцагч:</span>
           <input className="gp-meta-inp" value={responsible} onChange={(e) => setResponsible(e.target.value)} />
         </div>
         <div className="gp-meta-item">
-          <span className="gp-meta-lbl">Ð¥Ð¸Ð¹Ð³Ð´ÑÑ… Ñ…ÑƒÐ³Ð°Ñ†Ð°Ð°:</span>
+          <span className="gp-meta-lbl">Хийгдэх хугацаа:</span>
           <span className="gp-meta-val">{reportDate}</span>
         </div>
         <div className="gp-meta-spacer" />
         <div className="gp-meta-item">
-          <span className="gp-meta-lbl">ÐÐ¸Ð¹Ñ‚ Ð³Ò¯Ð¹Ñ†ÑÑ‚Ð³ÑÐ»:</span>
+          <span className="gp-meta-lbl">Нийт гүйцэтгэл:</span>
           <div className="gp-total-bar-wrap">
             <div className="gp-total-bar">
               <div className="gp-total-fill" style={{ width: `${totalProgress}%` }} />
@@ -360,7 +358,7 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
           </div>
         </div>
         <div className="gp-meta-item">
-          <span className="gp-meta-badge">{doneCount}/{leafRows.length} Ð´ÑƒÑƒÑÑÐ°Ð½</span>
+          <span className="gp-meta-badge">{doneCount}/{leafRows.length} дууссан</span>
         </div>
       </div>
 
@@ -368,15 +366,15 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
       <div className="gp-toolbar">
         <div className="gp-mode-tabs">
           <button className={mode === 'split' ? 'active' : ''} onClick={() => setMode('split')}>
-            Ð¥Ò¯ÑÐ½ÑÐ³Ñ‚ + Gantt
+            Хүснэгт + Gantt
           </button>
           <button className={mode === 'table' ? 'active' : ''} onClick={() => setMode('table')}>
-            Ð—Ó©Ð²Ñ…Ó©Ð½ Ñ…Ò¯ÑÐ½ÑÐ³Ñ‚
+            Зөвхөн хүснэгт
           </button>
         </div>
         <div className="gp-toolbar-right">
-          <button className="gp-add-btn" onClick={addGroupRow}><Plus size={13} /> Ð‘Ò¯Ð»ÑÐ³ Ð½ÑÐ¼ÑÑ…</button>
-          <button className="gp-icon-btn" title="Ð¥ÑÐ²Ð»ÑÑ…" onClick={() => window.print()}><Printer size={14} /></button>
+          <button className="gp-add-btn" onClick={addGroupRow}><Plus size={13} /> Бүлэг нэмэх</button>
+          <button className="gp-icon-btn" title="Хэвлэх" onClick={() => window.print()}><Printer size={14} /></button>
         </div>
       </div>
 
@@ -387,20 +385,20 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
         <div className="gp-left" style={mode === 'split' ? { width: 660, minWidth: 660 } : { flex: 1 }}>
           {/* Table header */}
           <div className="gp-left-head">
-            <div className="gp-th gth-num">â„–</div>
-            <div className="gp-th gth-pri">ÐÑ‡ Ñ…Ð¾Ð»Ð±Ð¾Ð³Ð´Ð¾Ð»</div>
-            <div className="gp-th gth-task">Ð¥Ð¸Ð¹Ð³Ð´ÑÑ… Ð°Ð¶Ð¸Ð»</div>
-            <div className="gp-th gth-subtask">Ð—Ð°Ð´Ñ€Ð°Ñ… Ð°Ð¶Ð¸Ð»</div>
-            <div className="gp-th gth-partner">Ð¥Ð°Ð¼Ñ‚Ñ€Ð°Ñ… Ð½ÑÐ³Ð¶</div>
-            <div className="gp-th gth-cost">Ð“Ð°Ñ€Ð°Ñ… Ð·Ð°Ñ€Ð´Ð°Ð»</div>
-            <div className="gp-th gth-date">Ð­Ñ…Ð»ÑÑ…</div>
-            <div className="gp-th gth-date">Ð”ÑƒÑƒÑÐ°Ñ…</div>
-            <div className="gp-th gth-pct">Ð“Ò¯Ð¹Ñ†ÑÑ‚Ð³ÑÐ»</div>
-            <div className="gp-th gth-date">Ð‘.Ð­Ñ…Ð»ÑÑ…</div>
-            <div className="gp-th gth-date">Ð‘.Ð”ÑƒÑƒÑÐ°Ñ…</div>
-            <div className="gp-th gth-qual">Ð§Ð°Ð½Ð°Ñ€</div>
-            <div className="gp-th gth-over">Ð¥ÑÑ‚ÑÑ€ÑÑÐ½</div>
-            <div className="gp-th gth-dur">Ð¥Ð¾Ð½Ð¾Ð³</div>
+            <div className="gp-th gth-num">№</div>
+            <div className="gp-th gth-pri">Ач холбогдол</div>
+            <div className="gp-th gth-task">Хийгдэх ажил</div>
+            <div className="gp-th gth-subtask">Задрах ажил</div>
+            <div className="gp-th gth-partner">Хамтрах нэгж</div>
+            <div className="gp-th gth-cost">Гарах зардал</div>
+            <div className="gp-th gth-date">Эхлэх</div>
+            <div className="gp-th gth-date">Дуусах</div>
+            <div className="gp-th gth-pct">Гүйцэтгэл</div>
+            <div className="gp-th gth-date">Б.Эхлэх</div>
+            <div className="gp-th gth-date">Б.Дуусах</div>
+            <div className="gp-th gth-qual">Чанар</div>
+            <div className="gp-th gth-over">Хэтэрсэн</div>
+            <div className="gp-th gth-dur">Хоног</div>
             <div className="gp-th gth-act"></div>
           </div>
 
@@ -470,11 +468,11 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
                   <div className="gp-td gth-act">
                     <div className="gp-row-btns">
                       {row.isGroup && (
-                        <button className="gp-act-btn" title="Ð”ÑÐ´ Ð°Ð¶Ð¸Ð» Ð½ÑÐ¼ÑÑ…" onClick={() => addChildRow(row.id)}>
+                        <button className="gp-act-btn" title="Дэд ажил нэмэх" onClick={() => addChildRow(row.id)}>
                           <Plus size={11} />
                         </button>
                       )}
-                      <button className="gp-act-btn danger" title="Ð£ÑÑ‚Ð³Ð°Ñ…" onClick={() => deleteRow(row.id)}>
+                      <button className="gp-act-btn danger" title="Устгах" onClick={() => deleteRow(row.id)}>
                         <Trash2 size={11} />
                       </button>
                     </div>
@@ -596,56 +594,9 @@ export default function GanttPage({ onBack, currentUser: _cu, projectTitle = 'Ð
     </div>
   );
 }
-              })}
 
-              {/* Today line */}
-              <div className="gp-today-line" style={{ left: todayPx, height: visibleRows.length * ROW_H }} />
 
-              {/* Bars */}
-              {visibleRows.map((row, ri) => {
-                const top = ri * ROW_H;
-                const plan = barPos(row.planStart, row.planEnd);
-                const actual = barPos(row.actualStart, row.actualEnd);
-                const planColor = row.isGroup ? '#546e7a' : '#1976d2';
-                const actualColor = row.isGroup ? '#37474f' : '#00897b';
-                return (
-                  <div key={row.id}>
-                    {plan && (
-                      <div
-                        className={`gp-bar gp-bar-plan ${row.isGroup ? 'gp-bar-grp' : ''}`}
-                        style={{ left: plan.left, top: top + 5, width: plan.width }}
-                        title={`${row.task}: ${row.planStart} â€“ ${row.planEnd}`}
-                      >
-                        <div className="gp-bar-bg" style={{ background: `${planColor}33` }} />
-                        <div className="gp-bar-fill" style={{ width: `${row.progress}%`, background: planColor }} />
-                        {plan.width > 36 && (
-                          <span className="gp-bar-lbl">{row.task.length > 12 ? row.task.slice(0, 10) + 'â€¦' : row.task}</span>
-                        )}
-                      </div>
-                    )}
-                    {actual && (
-                      <div
-                        className="gp-bar gp-bar-actual"
-                        style={{ left: actual.left, top: top + 21, width: actual.width, background: `${actualColor}bb` }}
-                        title={`Ð‘Ð¾Ð´Ð¸Ñ‚: ${row.actualStart} â€“ ${row.actualEnd}`}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
 
-      {/* â”€â”€ Summary footer â”€â”€ */}
-      <div className="gp-footer">
-        <span>ÐÐ¸Ð¹Ñ‚ Ð±Ò¯Ð»ÑÐ³: <strong>{rows.filter((r) => r.isGroup).length}</strong></span>
-        <span>ÐÐ¸Ð¹Ñ‚ Ð°Ð¶Ð¸Ð»: <strong>{leafRows.length}</strong></span>
-        <span>Ð”ÑƒÑƒÑÑÐ°Ð½: <strong style={{ color: '#27ae60' }}>{doneCount}</strong></span>
-        <span>Ð¥Ð¾Ñ†Ð¾Ñ€ÑÐ¾Ð½: <strong style={{ color: '#c0392b' }}>{leafRows.filter((r) => calcOverdue(r) > 0).length}</strong></span>
-        <span>Ð”ÑƒÐ½Ð´Ð°Ð¶ Ð³Ò¯Ð¹Ñ†ÑÑ‚Ð³ÑÐ»: <strong>{totalProgress}%</strong></span>
-      </div>
-    </div>
-  );
-}
+
+
+

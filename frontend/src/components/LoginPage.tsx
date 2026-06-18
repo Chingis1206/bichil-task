@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Sparkles, Delete } from 'lucide-react';
 import { ALL_SYSTEM_MEMBERS } from '../data/boardData';
 import type { UserProfile } from '../types/board';
